@@ -4,6 +4,10 @@
 
 **A support desk simulator for deciding when a human should take over.** Try a CSV request and then add a refund request to the same ticket. The second message takes a different branch even if the first policy is a strong match.
 
+## Working with your data
+
+Load a UTF8 text file with one anonymized message per line. Up to 100 messages are kept in memory. Record decisions as you switch tickets and export the reviewed batch. Reopening a ticket starts a new draft. A subsequent approval replaces its previous decision.
+
 ## Method
 
 A typed LangGraph state passes through retrieval and triage, then branches to compose, clarify or specialist review. The library contains four fictional policies. Retrieval counts distinct matching terms. Any mixed match or restricted policy requires review. A single routine match needs two terms. Reviewers can edit, approve or escalate and export a JSON record.

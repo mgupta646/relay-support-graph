@@ -9,6 +9,11 @@ const examples = [
   "The app looks strange.",
 ];
 export default function App() {
+  const [queue, load] = useState(examples),
+    [log, record] = useState<
+      Record<string, { draft: string; decision: string }>
+    >({}),
+    [notice, message] = useState("");
   const [text, set] = useState(examples[0]),
     [result, show] = useState<Awaited<ReturnType<typeof run>>>(),
     [draft, edit] = useState(""),
@@ -37,31 +42,61 @@ export default function App() {
   }, [text]);
   return (
     <div className="grid">
+      <aside>
+        <h3>Queue · {Object.keys(log).length} reviewed</h3>
+        <label>
+          Load tickets (.txt)
+          <input
+            type="file"
+            accept=".txt"
+            onChange={async (e) => {
+              const f = e.target.files?.[0];
+              if (!f) return;
+              if (f.size > 200000) return message("Use a smaller file.");
+              const lines = [
+                ...new Set(
+                  (await f.text())
+                    .split(/\r?\n/)
+                    .map((s) => s.trim())
+                    .filter(Boolean),
+                ),
+              ];
+              if (
+                !lines.length ||
+                lines.length > 100 ||
+                lines.some((x) => x.length > 2000)
+              )
+                return message(
+                  "Use 1 to 100 lines, each up to 2000 characters.",
+                );
+              if (
+                Object.keys(log).length &&
+                !confirm("Replace current reviews? Export first to keep them.")
+              )
+                return;
+              load(lines);
+              set(lines[0]);
+              record({});
+              message("");
+            }}
+          />
+        </label>
+        {notice}
+        {queue.map((x, i) => (
+          <button
+            className={text === x ? "current" : ""}
+            key={x}
+            onClick={() => set(x)}
+          >
+            {Object.hasOwn(log, x) ? "✓ " : ""}
+            {i + 1}. {x.slice(0, 48)}
+          </button>
+        ))}
+        <Export name="reviews" data={log} />
+      </aside>
       <section>
         <small>01 / Intake</small>
         <h2>Customer message</h2>
-        <select
-          aria-label="Example tickets"
-          value={examples.indexOf(text)}
-          onChange={(e) => set(examples[+e.target.value])}
-        >
-          <option disabled value="-1">
-            Custom ticket
-          </option>
-          {examples.map((x, i) => (
-            <option key={x} value={i}>
-              {
-                [
-                  "Duplicate payment",
-                  "Report export",
-                  "Login problem",
-                  "Mixed request",
-                  "Unclear issue",
-                ][i]
-              }
-            </option>
-          ))}
-        </select>
         <textarea
           aria-label="Message"
           rows={5}
@@ -69,7 +104,9 @@ export default function App() {
           value={text}
           onChange={(e) => set(e.target.value)}
         />
-        <p>Use fictional tickets. Routing runs locally and no reply is sent.</p>
+        <p>
+          Use anonymized tickets. Routing runs locally and no reply is sent.
+        </p>
         <details>
           <summary>Policy library</summary>
           {policies.map((p) => (
@@ -111,10 +148,23 @@ export default function App() {
               }}
               rows={4}
             />
-            <button disabled={!draft.trim()} onClick={() => review("Approved")}>
+            <button
+              disabled={!draft.trim()}
+              onClick={() => {
+                review("Approved");
+                record({ ...log, [text]: { draft, decision: "Approved" } });
+              }}
+            >
               Approve draft
             </button>
-            <button onClick={() => review("Escalated")}>Escalate</button>
+            <button
+              onClick={() => {
+                review("Escalated");
+                record({ ...log, [text]: { draft, decision: "Escalated" } });
+              }}
+            >
+              Escalate
+            </button>
             <p>Reviewer decision · {decision}</p>
             {decision !== "Pending" && (
               <Export name="review" data={{ ...result, draft, decision }} />
